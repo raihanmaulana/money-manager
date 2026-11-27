@@ -180,6 +180,7 @@ export default async function Tagihan() {
                         <InlineField id={`${r.bill.id}|${ctx.ym}`} field="amount" value={r.amount} money action={setBillAmountThisMonth}
                           label={`Nominal ${r.bill.name} bulan ini`} disabled={r.skipped} />
                       </span>
+                      {!r.skipped && !r.paid ? <span className="meta" style={{ fontSize: 'var(--text-xs)' }}>{r.overridden && !r.isCard ? `Normal ${rp(r.bill.amount)} · ` : ''}Ketuk nominal untuk ubah bulan ini saja</span> : null}
                       {!r.skipped ? (
                         r.paid ? (
                           <ActionButton action={undoBillPaid} args={[r.bill.id, ctx.ym]} label="Batalkan status lunas" icon={false} text="Batalkan lunas" className="btn small ghost" />
