@@ -404,7 +404,7 @@ export async function payBill(formData: FormData): Promise<string | void> {
   if (error) { console.error('[bayar tagihan]', error); return `Gagal menyimpan: ${error.message}. Pastikan supabase/tambah-pembayaran-berulang.sql sudah dijalankan.` }
   const cur = (await c.sb.from('bill_months').select('amount_override,paid_amount,paid').eq('bill_id', billId).eq('ym', ym).maybeSingle()).data
   const total = Number(cur?.amount_override ?? b.amount)
-  const was = Math.max(Number(cur?.paid_amount ?? 0), cur?.paid ? total : 0)
+  const was = Number(cur?.paid_amount ?? 0) > 0 ? Number(cur?.paid_amount) : cur?.paid ? total : 0 // jumlah tercatat didahulukan; bendera lunas saja = lunas penuh (data lama)
   const now = Math.min(was + add, 100_000_000_000)
   const paid = total > 0 && now >= total
   await upsertBM(c, billId, ym, { paid_amount: now, paid, paid_at: paid ? new Date().toISOString() : null })
@@ -435,7 +435,7 @@ export async function deleteBillPayment(id: string) {
   await c.sb.from('bill_payments').delete().eq('id', id).eq('owner_id', c.uid)
   const cur = (await c.sb.from('bill_months').select('amount_override,paid_amount,paid').eq('bill_id', p.bill_id).eq('ym', p.ym).maybeSingle()).data
   const total = Number(cur?.amount_override ?? bill?.amount ?? 0)
-  const was = Math.max(Number(cur?.paid_amount ?? 0), cur?.paid ? total : 0)
+  const was = Number(cur?.paid_amount ?? 0) > 0 ? Number(cur?.paid_amount) : cur?.paid ? total : 0
   const now = Math.max(0, was - Number(p.amount))
   const paid = total > 0 && now >= total
   await upsertBM(c, p.bill_id, p.ym, { paid_amount: now, paid, paid_at: paid ? new Date().toISOString() : null })
@@ -460,9 +460,12 @@ export async function setBillAmountThisMonth(key: string, _field: string, value:
   const { data: bill } = await c.sb.from('bills').select('amount,kind').eq('id', billId).eq('owner_id', c.uid).maybeSingle()
   if (!bill) return
   const v = money(value)
-  const before = (await c.sb.from('bill_months').select('amount_override').eq('bill_id', billId).eq('ym', ym).maybeSingle()).data
+  const before = (await c.sb.from('bill_months').select('amount_override,paid_amount,paid,paid_at').eq('bill_id', billId).eq('ym', ym).maybeSingle()).data
   const was = Number(before?.amount_override ?? bill.amount)
-  await upsertBM(c, billId, ym, { amount_override: v === Number(bill.amount) && bill.kind !== 'kartu' ? null : v })
+  // Jumlah yang sudah dibayar dipertahankan; lunas/belumnya dihitung ulang terhadap nominal baru (mis. denda → sisa muncul).
+  const paidSoFar = Number(before?.paid_amount ?? 0) > 0 ? Number(before?.paid_amount) : before?.paid ? was : 0
+  const paidPatch = paidSoFar > 0 && bill.kind !== 'kartu' ? { paid_amount: paidSoFar, paid: paidSoFar >= v, paid_at: paidSoFar >= v ? (before?.paid_at ?? new Date().toISOString()) : null } : {}
+  await upsertBM(c, billId, ym, { amount_override: v === Number(bill.amount) && bill.kind !== 'kartu' ? null : v, ...paidPatch })
   const b = (await c.sb.from('bills').select('name').eq('id', billId).maybeSingle()).data
   await mirror(c, [{ table: 'bill_months', id: billId, key: `${billId}|${ym}` }], 'Ubah nominal bulan ini', 'Status Tagihan', `${ymLabel(ym)}: ${b?.name ?? ''} ${fmtRp(was)} → ${fmtRp(v)}`, [ym])
   done()

@@ -185,6 +185,7 @@ export default async function Tagihan() {
                         r.paid ? (
                           <ActionButton action={undoBillPaid} args={[r.bill.id, ctx.ym]} label="Batalkan status lunas" icon={false} text="Batalkan lunas" className="btn small ghost" />
                         ) : (
+                          <>
                           <ModalForm triggerClass="btn small" trigger={r.paidAmount > 0 || r.isCard ? 'Catat bayar' : 'Bayar'} title={`Bayar ${r.bill.name}`} submitText="Simpan pembayaran" action={payBill}
                             intro={<>Sisa bulan ini <b>{rp(r.amount - r.paidAmount)}</b>{r.minPayment > 0 && !r.minMet ? <>, minimum <b>{rp(r.minPayment - r.paidAmount)}</b> lagi</> : null}.</>}>
                             <input type="hidden" name="bill_id" value={r.bill.id} /><input type="hidden" name="ym" value={ctx.ym} />
@@ -192,6 +193,8 @@ export default async function Tagihan() {
                             <PocketSelect pockets={spendable} label="Dibayar dari" />
                             <label className="field"><span>Tanggal bayar</span><DatePicker name="paid_on" label="Tanggal bayar" defaultValue={ctx.today.iso} inModal /></label>
                           </ModalForm>
+                          {r.paidAmount > 0 && !r.isCard ? <ActionButton action={undoBillPaid} args={[r.bill.id, ctx.ym]} label="Hapus semua pembayaran bulan ini" icon={false} text="Reset bayar" className="btn small ghost" /> : null}
+                          </>
                         )
                       ) : null}
                     </div>

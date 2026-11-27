@@ -83,9 +83,11 @@ export function billRowsFor(bills: Bill[], bms: BillMonth[], ym: string): BillRo
     const amount = bm?.amount_override ?? (isCard ? carry : bill.amount)
     const monthsAfter = bill.end_ym ? ymDiff(bill.end_ym, ym) : null
     const rawPaid = Math.max(0, bm?.paid_amount ?? 0)
-    const paidAmount = isCard ? rawPaid : bm?.paid ? Math.max(amount, rawPaid) : rawPaid
+    // Tagihan biasa: jumlah yang sudah dibayar menentukan lunas. Bendera `paid` tanpa jumlah (data lama) dianggap lunas penuh.
+    // Kalau nominal bulan itu dinaikkan setelah lunas, sisanya (mis. denda) muncul sebagai belum dibayar.
+    const paidAmount = isCard ? rawPaid : rawPaid > 0 ? rawPaid : bm?.paid ? amount : 0
     const minPayment = isCard ? Math.min(bill.min_payment ?? 0, amount) : 0
-    const paid = isCard ? paidAmount >= amount : !!bm?.paid || (amount > 0 && paidAmount >= amount)
+    const paid = isCard ? paidAmount >= amount : rawPaid > 0 ? rawPaid >= amount : !!bm?.paid
     rows.push({
       bill,
       amount,

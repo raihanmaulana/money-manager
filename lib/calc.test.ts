@@ -225,3 +225,17 @@ test('pemasukan bertanggal baru masuk saldo setelah tanggalnya', async () => {
   assert.equal(incomeCounts({ ym: '2026-12', pay_day: 1 }, today), false)
   assert.equal(payDate('2026-02', 31), '2026-02-28')
 })
+
+test('tagihan lunas lalu nominalnya dinaikkan (denda): sisanya muncul, bukan lunas', () => {
+  const bill = { id: 'x', name: 'Indodana', kind: 'cicilan', amount: 866_000, due_day: 24, start_ym: '2026-08', end_ym: '2027-02', note: '' } as never
+  const bm = (o: object) => [{ bill_id: 'x', ym: '2026-11', amount_override: null, skipped: false, paid: false, ...o }] as never
+  const lunas = billRowsFor([bill], bm({ paid: true, paid_amount: 866_000 }), '2026-11')[0]
+  assert.equal(lunas.paid, true)
+  const denda = billRowsFor([bill], bm({ paid: true, paid_amount: 866_000, amount_override: 875_552 }), '2026-11')[0]
+  assert.equal(denda.paid, false)
+  assert.equal(denda.paidAmount, 866_000)
+  assert.equal(denda.amount - denda.paidAmount, 9_552)
+  const lama = billRowsFor([bill], bm({ paid: true, amount_override: 875_552 }), '2026-11')[0] // data lama: hanya bendera lunas
+  assert.equal(lama.paid, true)
+  assert.equal(lama.paidAmount, 875_552)
+})
