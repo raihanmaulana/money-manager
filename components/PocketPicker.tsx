@@ -1,15 +1,17 @@
 'use client'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Ban, Check, ChevronDown } from 'lucide-react'
+import { Ban, Check, ChevronDown, Lock, LockOpen } from 'lucide-react'
 import { PocketAvatar } from './PocketAvatar'
 import type { Pocket } from '@/lib/types'
 
 const KIND = { bank: 'Bank', ewallet: 'E-wallet', tunai: 'Tunai', lainnya: 'Lainnya', kredit: 'Kartu kredit', paylater: 'PayLater' } as const
 
 /** Pilihan sumber dana: tombol ringkas yang membuka daftar bermerek bank / e-wallet. Nilai dikirim lewat input tersembunyi. */
-export function PocketPicker({ pockets, name = 'pocket_id', label, defaultValue = '', onChange }: { pockets: Pocket[]; name?: string; label: string; defaultValue?: string; onChange?: (id: string) => void }) {
+export function PocketPicker({ pockets, name = 'pocket_id', label, defaultValue = '', onChange, lockable = false }: { pockets: Pocket[]; name?: string; label: string; defaultValue?: string; onChange?: (id: string) => void; lockable?: boolean }) {
   const [value, setValue] = useState(defaultValue)
+  const [locked, setLocked] = useState(false)
+  const lockedRef = useRef(false)
   const [open, setOpen] = useState(false)
   const [idx, setIdx] = useState(0)
   const [box, setBox] = useState<{ left: number; width: number; top?: number; bottom?: number; max: number } | null>(null)
@@ -21,10 +23,23 @@ export function PocketPicker({ pockets, name = 'pocket_id', label, defaultValue 
 
   useEffect(() => { // QuickForm mengosongkan formulir setelah simpan
     const f = btn.current?.closest('form')
-    const on = () => { setValue(defaultValue); setOpen(false); onChange?.(defaultValue) }
+    const on = () => { setOpen(false); if (lockedRef.current) return; setValue(defaultValue); onChange?.(defaultValue) } // sumber dana terkunci tidak kembali ke awal
     f?.addEventListener('reset', on)
     return () => f?.removeEventListener('reset', on)
   }, [defaultValue]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const KEY = 'arus.pocketlock'
+  const store = (v: string | null) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY) } catch { /* penyimpanan tidak tersedia */ } }
+  useEffect(() => { // pulihkan sumber dana terkunci (kalau sumber dananya masih ada)
+    if (!lockable) return
+    try {
+      const v = localStorage.getItem(KEY)
+      if (v && pockets.some((p) => p.id === v)) { setValue(v); onChange?.(v); setLocked(true); lockedRef.current = true }
+      else if (v) store(null)
+    } catch { /* abaikan */ }
+  }, [lockable]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (lockedRef.current) store(value) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleLock = () => { const n = !locked; setLocked(n); lockedRef.current = n; store(n ? value : null) }
 
   const place = () => {
     const r = btn.current?.getBoundingClientRect()
@@ -79,6 +94,11 @@ export function PocketPicker({ pockets, name = 'pocket_id', label, defaultValue 
         <span className="grow">{cur?.name ?? 'Tanpa sumber dana'}</span>
         <ChevronDown aria-hidden size={18} className="ts-chev" />
       </button>
+      {lockable ? (
+        <button type="button" className={`dp-lock${locked ? ' on' : ''}`} onClick={toggleLock} aria-pressed={locked} title="Sumber dana tetap sama setelah menyimpan, berguna untuk mencatat satu bank dulu">
+          {locked ? <Lock aria-hidden size={14} /> : <LockOpen aria-hidden size={14} />} {locked ? 'Sumber dana terkunci' : 'Kunci sumber dana'}
+        </button>
+      ) : null}
       {open && box ? createPortal(
         <ul id={id} ref={list} role="listbox" aria-label={label} className="ts-panel" style={{ left: box.left, width: box.width, top: box.top, bottom: box.bottom, maxHeight: box.max }}>
           {row('', 0, 'Tanpa sumber dana', 'Tidak dicatat', <span className="pa pa-none" style={{ width: 32, height: 32 }} aria-hidden="true"><Ban size={16} /></span>)}
