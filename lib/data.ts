@@ -6,7 +6,7 @@ import { queryPockets } from './pockets.ts'
 import { ensureRecurring } from './recurring.ts'
 import { supabaseServer } from './supabase/server.ts'
 import * as demo from './demo.ts'
-import { reconcileStatement } from './reconcile-data.ts'
+import { pocketLedgerData, reconcileStatement } from './reconcile-data.ts'
 import type { RecResult } from './reconcile.ts'
 import type { Bill, BillMonth, BillPayment, BudgetItem, Expense, Goal, GoalDeposit, IncomeItem, MonthData, PocketAdjustment, NeedItem, NeedPurchase, PocketView, Recurring, Split, Transfer, DebtEntry, DebtPayment, DebtPerson, Statement, StatementTxn, TemplateLine, Cashback } from './types.ts'
 
@@ -271,6 +271,25 @@ export async function loadReconcile(ctx: Ctx, s: Statement, txns: StatementTxn[]
   try {
     const sb = await supabaseServer()
     return await reconcileStatement(sb, ctx.userId, s, txns)
+  } catch { return null }
+}
+
+/** Data laporan mutasi satu sumber dana (saldo awal bulan, baris, saldo akhir). */
+export async function loadMutasi(ctx: Ctx, pocketId: string): Promise<import('./mutasi.ts').Mutasi | null> {
+  const { buildMutasi } = await import('./mutasi.ts')
+  if (DEMO) {
+    const p = demo.demoPockets.find((x) => x.id === pocketId)
+    if (!p) return null
+    const moves: import('./reconcile.ts').Movement[] = [
+      ...demo.demoExpenses('2026-10').filter((e) => e.pocket_id === pocketId).map((e) => ({ id: e.id, src: 'catatan' as const, date: e.spent_on, ym: e.ym, direction: 'out' as const, amount: e.amount, label: e.note || 'Pengeluaran' })),
+      ...demo.demoIncome('2026-10').filter((i) => i.pocket_id === pocketId).map((i) => ({ id: i.id, src: 'pemasukan' as const, date: i.pay_day ? `${i.ym}-${String(i.pay_day).padStart(2, '0')}` : null, ym: i.ym, direction: (i.kind === 'masuk' ? 'in' : 'out') as 'in' | 'out', amount: i.amount, label: i.label })),
+    ]
+    return buildMutasi(p.opening_balance, moves, ctx.ym, ctx.today)
+  }
+  try {
+    const sb = await supabaseServer()
+    const d = await pocketLedgerData(sb, ctx.userId, pocketId, ctx.ym)
+    return d ? buildMutasi(d.opening0, d.moves, ctx.ym, ctx.today) : null
   } catch { return null }
 }
 

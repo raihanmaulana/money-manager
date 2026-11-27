@@ -810,3 +810,12 @@ a.debt-card:focus-visible { outline: 2px solid var(--page-ink, var(--color-accen
 .inc-meta { grid-area: meta; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding-left: var(--space-2); min-width: 0; }
 .inc-meta .pocket-inline { width: auto; max-width: 14rem; min-height: 34px; }
 .input.boxed { border-color: var(--color-rule); background: var(--color-surface); }
+
+/* Filter sumber dana di Laporan */
+.rpt-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
+.rpt-pill { display: inline-flex; align-items: center; padding: 4px 12px; border: var(--rule-w) solid var(--color-rule); border-radius: 99px; background: var(--color-surface); color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: none; }
+.rpt-pill:hover { border-color: var(--color-muted); }
+.rpt-pill.on { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-ink); font-weight: 600; }
+.rpt-pill:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.report-table tr.muted td { color: var(--color-muted); }
+.report-table td .meta { display: inline; }

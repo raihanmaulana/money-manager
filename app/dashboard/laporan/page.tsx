@@ -1,4 +1,5 @@
-import { getCtx, loadCashbacks, loadDebtPaymentsMonth, loadMonth, loadPockets, loadSplits } from '@/lib/data'
+import { getCtx, loadCashbacks, loadDebtPaymentsMonth, loadMonth, loadMutasi, loadPockets, loadSplits } from '@/lib/data'
+import { MutasiReport, PocketFilter } from '@/components/MutasiReport'
 import { isCreditKind } from '@/lib/types'
 import { billRowsFor, rp, summarize, ymLabel } from '@/lib/calc'
 import { sortDay } from '@/lib/expense-order'
@@ -10,9 +11,12 @@ export const metadata = { title: 'Laporan bulanan' }
 const KIND = { tagihan: 'Tagihan rutin', cicilan: 'Cicilan', hutang: 'Hutang', kartu: 'Kartu kredit', paylater: 'PayLater' } as const
 const tgl = (iso: string) => `${Number(iso.slice(8))}/${iso.slice(5, 7)}`
 
-export default async function Laporan() {
+export default async function Laporan({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
+  const { s: sid } = await searchParams
   const ctx = await getCtx()
   const [data, { pockets }, splits, debtPays, cashbacks] = await Promise.all([loadMonth(ctx), loadPockets(ctx), loadSplits(ctx), loadDebtPaymentsMonth(ctx), loadCashbacks(ctx)])
+  const sel = pockets.find((p) => p.id === sid) ?? null
+  const mutasi = sel ? await loadMutasi(ctx, sel.id) : null
   const pk = (id: string | null) => pockets.find((p) => p.id === id)?.name
   const dIn = debtPays.filter((d) => d.direction === 'them_to_me').reduce((t, d) => t + d.amount, 0)
   const dOut = debtPays.filter((d) => d.direction === 'me_to_them').reduce((t, d) => t + d.amount, 0)
@@ -25,7 +29,9 @@ export default async function Laporan() {
 
   return (
     <>
-      <PageHead ctx={ctx} title={`Laporan ${ymLabel(ctx.ym)}`} sub={`Data ${ctx.nama}`} actions={<PrintButton name={`Laporan Arus ${ctx.ym}`} />} />
+      <PageHead ctx={ctx} title={`Laporan ${ymLabel(ctx.ym)}`} sub={`Data ${ctx.nama}`} actions={<PrintButton name={sel ? `Mutasi ${sel.name} ${ctx.ym}` : `Laporan Arus ${ctx.ym}`} />} />
+      <PocketFilter pockets={pockets} selected={sel?.id ?? null} />
+      {sel ? <MutasiReport pocket={sel} mutasi={mutasi} ym={ctx.ym} nama={ctx.nama} printed={new Date(ctx.today.iso + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} /> : (
       <article className="report">
         <header className="rpt-head">
           <div>
@@ -174,6 +180,7 @@ export default async function Laporan() {
 
         <footer className="rpt-foot">Dibuat dengan Arus · Money Manager</footer>
       </article>
+      )}
     </>
   )
 }
