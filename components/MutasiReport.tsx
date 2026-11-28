@@ -1,24 +1,9 @@
-import Link from 'next/link'
 import { rp, ymLabel } from '@/lib/calc'
 import { isCreditKind, type Pocket } from '@/lib/types'
 import type { Mutasi } from '@/lib/mutasi'
 
 const SRC: Record<string, string> = { catatan: 'Catatan', tagihan: 'Tagihan', pindah: 'Pindah dana', hutang: 'Hutang', pemasukan: 'Pemasukan', kartu: 'Bayar kartu', cashback: 'Cashback', tabungan: 'Tabungan', penyesuaian: 'Penyesuaian' }
 const tgl = (iso: string) => `${Number(iso.slice(8))}/${iso.slice(5, 7)}`
-
-/** Pilihan sumber dana di halaman Laporan: "Semua" = laporan bulanan biasa, sumber dana = mutasi seperti rekening koran. */
-export function PocketFilter({ pockets, selected }: { pockets: Pocket[]; selected: string | null }) {
-  if (!pockets.length) return null
-  return (
-    <nav className="rpt-filter no-print" aria-label="Filter laporan menurut sumber dana">
-      <span className="meta">Tampilkan</span>
-      <Link href="/dashboard/laporan" className={`rpt-pill${!selected ? ' on' : ''}`} aria-current={!selected ? 'page' : undefined}>Semua</Link>
-      {pockets.map((p) => (
-        <Link key={p.id} href={`/dashboard/laporan?s=${p.id}`} className={`rpt-pill${selected === p.id ? ' on' : ''}`} aria-current={selected === p.id ? 'page' : undefined}>{p.name}</Link>
-      ))}
-    </nav>
-  )
-}
 
 export function MutasiReport({ pocket, mutasi, ym, nama, printed }: { pocket: Pocket; mutasi: Mutasi | null; ym: string; nama: string; printed: string }) {
   const credit = isCreditKind(pocket.kind)
